@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, ArrowUpRight, Bookmark, Building2, Camera, CheckCircle2, Download, ExternalLink, FileText, Globe2, Mail, MapPin, Phone, Star, Tag, UserRound } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Bookmark, Building2, Camera, CheckCircle2, Download, ExternalLink, FileText, Globe2, Mail, MapPin, Phone, Star, UserRound } from 'lucide-react'
 import { buildPostMetadata, buildTaskMetadata } from '@/lib/seo'
 import { fetchArticleComments, fetchTaskPostBySlug, fetchTaskPosts } from '@/lib/task-data'
 import { getTaskConfig, SITE_CONFIG, type TaskKey } from '@/lib/site-config'
@@ -8,6 +8,8 @@ import type { SitePost } from '@/lib/site-connector'
 import { EditableSiteShell } from '@/editable/shell/EditableSiteShell'
 import { EditableArticleComments } from '@/editable/components/EditableArticleComments'
 import { getTaskTheme, taskThemeStyle } from '@/editable/theme/task-themes'
+import { Ads, getSlotSizes } from '@/lib/ads'
+import { EditableFileSize } from '@/editable/components/EditableFileSize'
 
 export const revalidate = 3
 
@@ -23,6 +25,11 @@ export async function EditableTaskDetailRoute({ task, params }: { task: TaskKey;
   const slug = resolved.slug || resolved.username || ''
   const post = await fetchTaskPostBySlug(task, slug)
   if (!post) notFound()
+  if (task === 'pdf') {
+    const fileUrl = getField(post, ['fileUrl', 'pdfUrl', 'documentUrl', 'url'])
+    const resolvedSize = await resolveFileSize(fileUrl)
+    if (resolvedSize) post.content = { ...(post.content || {}), fileSize: resolvedSize }
+  }
   const related = (await fetchTaskPosts(task, 7)).filter((item) => item.slug !== post.slug).slice(0, 4)
   const comments = task === 'article' ? await fetchArticleComments(post.slug, 50) : []
   return <TaskDetailView task={task} post={post} related={related} comments={comments} />
@@ -62,6 +69,7 @@ const escapeHtml = (value: string) => value
   .replace(/'/g, '&#39;')
 
 const safeUrl = (value: string) => /^https?:\/\//i.test(value) ? value : '#'
+const pickRandom = (sizes: string[]) => sizes[Math.floor(Math.random() * sizes.length)]
 
 const linkifyMarkdown = (value: string) => value
   .replace(/\[([^\]]+)]\((https?:\/\/[^\s)]+)\)/gi, (_match, label, url) => `<a href="${safeUrl(url)}" target="_blank" rel="nofollow noopener noreferrer">${label}</a>`)
@@ -213,41 +221,44 @@ function ArticleDetail({ post, related, comments }: { post: SitePost; related: S
 // ----- Listing: a precise directory record -----
 function ListingDetail({ post, related }: { post: SitePost; related: SitePost[] }) {
   const images = getImages(post)
-  const logo = images[0]
+  const hero = images[0]
   const address = getField(post, ['address', 'location', 'city'])
   const phone = getField(post, ['phone', 'telephone', 'mobile'])
   const email = getField(post, ['email'])
   const website = getField(post, ['website', 'url'])
+  const hours = getField(post, ['hours', 'openingHours', 'opening_hours'])
   const mapSrc = mapSrcFor(post)
   return (
-    <section className="mx-auto max-w-[var(--editable-container)] px-6 py-14 sm:py-20 lg:px-8">
-      <BackLink task="listing" />
-      <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <article className="min-w-0">
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
-            <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-[var(--tk-radius)] border border-[var(--tk-line)] bg-[var(--tk-raised)]">
-              {logo ? <img src={logo} alt="" className="h-full w-full object-cover" /> : <Building2 className="h-12 w-12 text-[var(--tk-muted)]" />}
-            </div>
-            <div className="min-w-0">
-              <Kicker task="listing">Business listing</Kicker>
-              <h1 className="editable-display mt-4 text-4xl font-semibold leading-[1.04] tracking-[-0.03em] sm:text-5xl">{post.title}</h1>
-              <DetailMeta post={post} category={getField(post, ['category'])} />
-            </div>
-          </div>
-          {leadText(post) ? <p className="mt-7 max-w-2xl text-lg leading-8 text-[var(--tk-muted)]">{leadText(post)}</p> : null}
-          <InfoGrid items={[['Location', address, MapPin], ['Phone', phone, Phone], ['Email', email, Mail], ['Website', website, Globe2]]} />
-          <Divider />
-          <BodyContent post={post} />
-          <ImageStrip images={images.slice(1)} label="Showcase" />
-        </article>
-        <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
-          {mapSrc ? <MapBox src={mapSrc} label={address || post.title} /> : null}
-          <ContactAction website={website} phone={phone} email={email} />
-          <RelatedPanel task="listing" post={post} related={related} />
-        </aside>
-      </div>
-    </section>
+    <>
+      <section className="border-b border-[var(--tk-line)]"><div className="mx-auto max-w-[var(--editable-container)] px-6 py-12 sm:py-16 lg:px-8"><BackLink task="listing" /><div className="mt-10 grid gap-10 lg:grid-cols-[1.05fr_.95fr] lg:items-end"><div><Kicker task="listing">Place record</Kicker><h1 className="editable-display mt-5 text-5xl font-light leading-[.9] tracking-[-.07em] sm:text-7xl lg:text-[clamp(4rem,6.5vw,7.5rem)]">{post.title}</h1><DetailMeta post={post} category={getField(post, ['category'])} />{leadText(post) ? <p className="mt-7 max-w-xl text-lg font-light leading-8 text-[var(--tk-muted)]">{leadText(post)}</p> : null}</div><div className="aspect-[4/3] overflow-hidden rounded-[8px] bg-[var(--tk-raised)]">{hero ? <img src={hero} alt="" className="h-full w-full object-cover" /> : <Building2 className="m-auto h-full w-20 text-[var(--tk-muted)]" />}</div></div></div></section>
+      <section className="border-b border-[var(--tk-line)]"><div className="mx-auto grid max-w-[var(--editable-container)] grid-cols-2 divide-x divide-[var(--tk-line)] px-6 sm:grid-cols-4 lg:px-8">{[['Location', address, MapPin], ['Phone', phone, Phone], ['Hours', hours, CheckCircle2], ['Status', 'Verified', CheckCircle2]].map(([label, value, Icon]) => { const I = Icon as typeof MapPin; return <div key={label as string} className="min-w-0 py-5 pr-3 sm:px-6"><p className="editable-label text-[var(--tk-muted)]">{label as string}</p><p className="mt-2 truncate text-sm"><I className="mr-1 inline h-3.5 w-3.5 text-[var(--tk-accent)]" />{value as string || '—'}</p></div> })}</div></section>
+      <section className="mx-auto grid max-w-[var(--editable-container)] gap-12 px-6 py-20 sm:py-28 lg:grid-cols-[minmax(0,1fr)_360px] lg:px-8"><article><p className="editable-label text-[var(--tk-accent)]">The overview</p><h2 className="editable-display mt-4 text-4xl font-light tracking-[-.06em] sm:text-5xl">A closer look.</h2><BodyContent post={post} /><ImageStrip images={images.slice(1)} label="Gallery" />{mapSrc ? <div className="mt-14"><p className="editable-label text-[var(--tk-muted)]">Find this place</p><MapBox src={mapSrc} label={address || post.title} /></div> : null}</article><aside className="space-y-5 lg:sticky lg:top-24 lg:self-start"><div className="rounded-[8px] border border-[var(--tk-line)] bg-[var(--tk-surface)] p-6"><p className="editable-label text-[var(--tk-muted)]">Contact</p><div className="mt-5 grid gap-4 text-sm">{address ? <a href={`https://maps.google.com/?q=${encodeURIComponent(address)}`} className="flex gap-3"><MapPin className="h-4 w-4 text-[var(--tk-accent)]" />{address}</a> : null}{phone ? <a href={`tel:${phone}`} className="flex gap-3"><Phone className="h-4 w-4 text-[var(--tk-accent)]" />{phone}</a> : null}{email ? <a href={`mailto:${email}`} className="flex gap-3"><Mail className="h-4 w-4 text-[var(--tk-accent)]" />{email}</a> : null}{website ? <Link href={website} target="_blank" className="flex gap-3"><Globe2 className="h-4 w-4 text-[var(--tk-accent)]" />Website</Link> : null}{hours ? <span className="flex gap-3"><CheckCircle2 className="h-4 w-4 text-[var(--tk-accent)]" />{hours}</span> : null}</div>{website ? <Link href={website} target="_blank" className="mt-7 block rounded-[8px] bg-[var(--tk-accent)] py-3 text-center editable-label text-[var(--tk-on-accent)]">Visit website <ArrowUpRight className="ml-1 inline h-4 w-4" /></Link> : null}</div><div className="rounded-[8px] border border-[var(--tk-line)] bg-white/[.03] p-6"><p className="editable-label text-[var(--tk-muted)]">Trust notes</p><ul className="mt-4 grid gap-3 text-sm text-[var(--tk-muted)]">{['Details reviewed', 'Direct contact paths', 'Location record included'].map((item) => <li key={item} className="flex gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--tk-accent)]" />{item}</li>)}</ul></div><Ads slot="sidebar" size={pickRandom(getSlotSizes('sidebar'))} showLabel /></aside></section>
+      <RelatedStrip task="listing" related={related} />
+    </>
   )
+}
+
+const formatFileSize = (bytes: number) => {
+  if (!Number.isFinite(bytes) || bytes < 1) return ''
+  const units = ['B', 'KB', 'MB', 'GB']
+  const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1)
+  const value = bytes / 1024 ** index
+  return `${value >= 10 || index === 0 ? value.toFixed(0) : value.toFixed(1)} ${units[index]}`
+}
+
+async function resolveFileSize(url: string) {
+  if (!url) return ''
+  const target = url.startsWith('/') ? new URL(url, SITE_CONFIG.baseUrl).href : url
+  try {
+    const head = await fetch(target, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(8000) })
+    const size = formatFileSize(Number(head.headers.get('content-length')))
+    if (size) return size
+  } catch { /* Continue with a range request. */ }
+  try {
+    const range = await fetch(target, { headers: { Range: 'bytes=0-0' }, redirect: 'follow', signal: AbortSignal.timeout(8000) })
+    const total = range.headers.get('content-range')?.match(/\/(\d+)$/)?.[1] || range.headers.get('content-length')
+    return formatFileSize(Number(total))
+  } catch { return '' }
 }
 
 // ----- Classified: price-forward notice with a sticky action rail -----
@@ -345,42 +356,10 @@ function BookmarkDetail({ post, related }: { post: SitePost; related: SitePost[]
 // ----- PDF: a document workspace -----
 function PdfDetail({ post, related }: { post: SitePost; related: SitePost[] }) {
   const fileUrl = getField(post, ['fileUrl', 'pdfUrl', 'documentUrl', 'url'])
-  return (
-    <section className="mx-auto max-w-[var(--editable-container)] px-6 py-14 sm:py-20 lg:px-8">
-      <BackLink task="pdf" />
-      <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <article className="min-w-0">
-          <div className="flex items-center gap-5">
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-[var(--tk-radius)] bg-[var(--tk-accent-soft)] text-[var(--tk-accent)]"><FileText className="h-9 w-9" /></div>
-            <div className="min-w-0">
-              <Kicker task="pdf">{categoryOf(post, 'Document')}</Kicker>
-              <h1 className="editable-display mt-3 text-3xl font-semibold leading-[1.05] tracking-[-0.02em] sm:text-4xl">{post.title}</h1>
-            </div>
-          </div>
-          <BodyContent post={post} />
-          {fileUrl ? (
-            <div className="mt-10 overflow-hidden rounded-[var(--tk-radius)] border border-[var(--tk-line)] bg-[var(--tk-surface)]">
-              <div className="flex items-center justify-between gap-3 border-b border-[var(--tk-line)] p-4">
-                <span className="text-sm font-semibold">Document preview</span>
-                <Link href={fileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[var(--tk-accent)] px-4 py-2 text-xs font-semibold text-[var(--tk-on-accent)] transition hover:opacity-90">Download <Download className="h-4 w-4" /></Link>
-              </div>
-              <iframe src={`${fileUrl}#toolbar=0&navpanes=0&scrollbar=0`} title={post.title} className="h-[78vh] w-full bg-[var(--tk-raised)]" />
-            </div>
-          ) : null}
-        </article>
-        <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
-          {fileUrl ? (
-            <div className="rounded-[var(--tk-radius)] border border-[var(--tk-line)] bg-[var(--tk-surface)] p-6">
-              <p className="text-sm font-semibold">Get this document</p>
-              <p className="mt-2 text-sm leading-6 text-[var(--tk-muted)]">Open or download the full file in a new tab.</p>
-              <Link href={fileUrl} target="_blank" rel="noreferrer" className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[var(--tk-accent)] px-5 py-3 text-sm font-semibold text-[var(--tk-on-accent)] transition hover:opacity-90">Download <Download className="h-4 w-4" /></Link>
-            </div>
-          ) : null}
-          <RelatedPanel task="pdf" post={post} related={related} />
-        </aside>
-      </div>
-    </section>
-  )
+  const storedSize = getField(post, ['fileSize', 'size'])
+  const category = categoryOf(post, 'Reference')
+  const size = <EditableFileSize url={fileUrl} fallback={storedSize || 'Unavailable'} />
+  return <><section className="mx-auto max-w-[var(--editable-container)] px-6 py-12 sm:py-16 lg:px-8"><BackLink task="pdf" /><div className="mt-12 grid gap-12 lg:grid-cols-[minmax(0,1fr)_340px]"><article><div className="flex flex-wrap gap-2"><span className="rounded-[8px] border border-[var(--tk-line)] px-2.5 py-1 editable-label text-[var(--tk-accent)]">Reference document</span><span className="rounded-[8px] border border-[var(--tk-line)] px-2.5 py-1 editable-label">File</span><span className="rounded-[8px] border border-[var(--tk-line)] px-2.5 py-1 editable-label">{category}</span></div><h1 className="editable-display mt-7 text-6xl font-light leading-[.86] tracking-[-.075em] sm:text-8xl lg:text-[clamp(5rem,8vw,9.5rem)]">{post.title}</h1>{leadText(post) ? <p className="mt-9 max-w-3xl border-l border-[var(--tk-accent)] pl-6 text-xl font-light leading-9 text-[var(--tk-muted)]">{leadText(post)}</p> : null}{fileUrl ? <div className="mt-9 flex flex-wrap gap-3"><Link href={fileUrl} target="_blank" className="rounded-[8px] bg-[var(--tk-accent)] px-5 py-3 editable-label text-[var(--tk-on-accent)]">Download file <Download className="ml-1 inline h-4 w-4" /></Link><Link href={fileUrl} target="_blank" className="rounded-[8px] border border-[var(--tk-line)] px-5 py-3 editable-label">Open in new tab <ExternalLink className="ml-1 inline h-4 w-4" /></Link></div> : null}<div className="mt-12 grid grid-cols-3 divide-x divide-[var(--tk-line)] border-y border-[var(--tk-line)]">{[['File size', size], ['Format', 'File'], ['Category', category]].map(([label, value]) => <div key={label as string} className="py-5 pr-4 sm:px-5"><p className="editable-label text-[var(--tk-muted)]">{label as string}</p><p className="mt-2 text-sm">{value as React.ReactNode}</p></div>)}</div>{fileUrl ? <div className="mt-12 overflow-hidden rounded-[8px] border border-[var(--tk-line)] bg-[var(--tk-raised)]"><div className="flex items-center justify-between border-b border-[var(--tk-line)] px-5 py-4"><span className="editable-label">Preview</span><FileText className="h-5 w-5 text-[var(--tk-accent)]" /></div><iframe src={`${fileUrl}#toolbar=0&navpanes=0&scrollbar=0`} title={post.title} className="h-[78vh] w-full" /></div> : null}<div className="mt-16 grid gap-10 lg:grid-cols-[.85fr_1.15fr]"><div><p className="editable-label text-[var(--tk-accent)]">Reading notes</p><h2 className="editable-display mt-4 text-4xl font-light tracking-[-.06em]">What this holds.</h2></div><div><BodyContent post={post} /><div className="mt-10 rounded-[8px] border border-[var(--tk-line)] p-6"><p className="editable-label text-[var(--tk-muted)]">Keep this close</p>{fileUrl ? <Link href={fileUrl} target="_blank" className="mt-4 inline-flex editable-label text-[var(--tk-accent)]">Download file <Download className="ml-2 h-4 w-4" /></Link> : null}</div></div></div><Ads slot="article-bottom" size={pickRandom(getSlotSizes('article-bottom'))} showLabel /></article><aside className="space-y-5 lg:sticky lg:top-24 lg:self-start"><div className="rounded-[8px] border border-[var(--tk-line)] p-6"><div className="editable-display text-7xl font-light leading-none text-[var(--tk-accent)]">F</div><p className="mt-7 break-all text-sm">{post.title}.file</p><div className="mt-6 grid gap-3 border-t border-[var(--tk-line)] pt-5 text-sm text-[var(--tk-muted)]"><p>Category <span className="float-right text-[var(--tk-text)]">{category}</span></p><p>File size <span className="float-right text-[var(--tk-text)]">{size}</span></p><p>Uploaded by <span className="float-right text-[var(--tk-text)]">{SITE_CONFIG.name}</span></p></div>{fileUrl ? <Link href={fileUrl} target="_blank" className="mt-6 block rounded-[8px] bg-[var(--tk-accent)] py-3 text-center editable-label text-[var(--tk-on-accent)]">Download</Link> : null}</div><div className="rounded-[8px] border border-[var(--tk-line)] bg-white/[.03] p-6"><p className="editable-label text-[var(--tk-muted)]">What’s inside</p><ul className="mt-4 grid gap-3 text-sm text-[var(--tk-muted)]">{['Source material', 'Structured reference', 'Shareable file'].map((item) => <li key={item} className="flex gap-2"><CheckCircle2 className="h-4 w-4 text-[var(--tk-accent)]" />{item}</li>)}</ul></div></aside></div></section><RelatedStrip task="pdf" related={related} /></>
 }
 
 // ----- Profile: identity-first with a sticky portrait -----
@@ -418,31 +397,12 @@ function ProfileDetail({ post, related }: { post: SitePost; related: SitePost[] 
 }
 
 // ----- Shared building blocks -----
-function Divider() {
-  return <div className="my-10 h-px bg-[var(--tk-line)]" />
-}
-
 function BodyContent({ post, compact = false }: { post: SitePost; compact?: boolean }) {
   return (
     <div
       className={`article-content mt-8 max-w-none text-[var(--tk-text)] ${compact ? 'text-[15px] leading-7' : 'text-[1.0625rem] leading-8'}`}
       dangerouslySetInnerHTML={{ __html: formatPlainText(getBody(post)) }}
     />
-  )
-}
-
-function InfoGrid({ items }: { items: Array<[string, string, typeof MapPin]> }) {
-  const visible = items.filter(([, value]) => value)
-  if (!visible.length) return null
-  return (
-    <div className="mt-8 grid gap-3 sm:grid-cols-2">
-      {visible.map(([label, value, Icon]) => (
-        <div key={label} className="rounded-[var(--tk-radius)] border border-[var(--tk-line)] bg-[var(--tk-surface)] p-4">
-          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.14em] text-[var(--tk-muted)]"><Icon className="h-4 w-4 text-[var(--tk-accent)]" /> {label}</div>
-          <p className="mt-2 break-words text-sm font-medium leading-6">{value}</p>
-        </div>
-      ))}
-    </div>
   )
 }
 
@@ -490,32 +450,6 @@ function BadgeLine({ label, value }: { label: string; value: string }) {
     <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--tk-line)] bg-[var(--tk-raised)] px-4 py-3 text-sm">
       <span className="font-medium uppercase tracking-[0.12em] text-[var(--tk-muted)]">{label}</span>
       <span className="font-semibold">{value}</span>
-    </div>
-  )
-}
-
-function RelatedPanel({ task, post, related }: { task: TaskKey; post: SitePost; related: SitePost[] }) {
-  const taskConfig = getTaskConfig(task)
-  return (
-    <div className="space-y-6">
-      <div className="rounded-[var(--tk-radius)] border border-[var(--tk-line)] bg-[var(--tk-surface)] p-6">
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-[var(--tk-muted)]">About this post</p>
-        <div className="mt-4 grid gap-2.5 text-sm text-[var(--tk-muted)]">
-          <p className="inline-flex items-center gap-2"><Tag className="h-4 w-4 text-[var(--tk-accent)]" /> {taskConfig?.label || task}</p>
-          <p className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[var(--tk-accent)]" /> {SITE_CONFIG.name}</p>
-        </div>
-      </div>
-      {related.length ? (
-        <div className="rounded-[var(--tk-radius)] border border-[var(--tk-line)] bg-[var(--tk-surface)] p-6">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="editable-display text-lg font-semibold tracking-[-0.02em]">More like this</h2>
-            <Link href={taskConfig?.route || '/'} className="text-xs font-medium uppercase tracking-[0.14em] text-[var(--tk-accent)]">View all</Link>
-          </div>
-          <div className="mt-5 grid gap-3">
-            {related.map((item) => <RelatedCard key={item.id || item.slug} task={task} post={item} />)}
-          </div>
-        </div>
-      ) : null}
     </div>
   )
 }

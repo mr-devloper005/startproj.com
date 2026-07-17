@@ -52,25 +52,25 @@ export const pagesContent = {
     },
   },
   about: {
-    badge: 'Our Story',
-    title: 'A calmer, clearer way to explore content.',
-    description: `${slot4BrandConfig.siteName} is built to make long-form reading, visual discovery, and supporting resources feel like one unified experience.`,
+    badge: 'About us',
+    title: 'Useful information, easier to find.',
+    description: `${slot4BrandConfig.siteName} is a considered place to discover, save, and return to information that matters to you.`,
     paragraphs: [
-      'Instead of splitting everything into disconnected pages, the platform keeps related content easy to move through and easy to understand.',
-      'Whether someone starts with an article, listing, image post, or resource page, they can continue exploring without losing context.',
+      'We believe good digital spaces should feel straightforward. Clear structure, thoughtful presentation, and useful context help people move from a first search to a confident next step.',
+      'Everything is arranged to be easy to scan, easy to revisit, and easy to share. Whether you are looking for a quick answer or spending time exploring, the experience stays focused on what is useful.',
     ],
     values: [
       {
-        title: 'Reading-first experience',
-        description: 'We prioritize clarity, pacing, and structure so people can read, browse, and discover without noise.',
+        title: 'Clear by design',
+        description: 'We make room for the important details and remove distractions that get in the way of understanding them.',
       },
       {
-        title: 'Connected content surfaces',
-        description: 'Articles, visual posts, listings, resources, and profiles stay connected so discovery feels natural across the site.',
+        title: 'Built for discovery',
+        description: 'Useful paths, related context, and thoughtful organization make it easier to keep exploring at your own pace.',
       },
       {
-        title: 'Simple and trustworthy',
-        description: 'We focus on clean navigation and clear page structure to help visitors find useful content faster.',
+        title: 'Respect for your time',
+        description: 'The experience is designed to be direct, readable, and dependable—so you can find what you need and move on.',
       },
     ],
   },
